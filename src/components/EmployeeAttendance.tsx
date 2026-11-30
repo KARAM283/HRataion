@@ -21,50 +21,6 @@ export default function EmployeeAttendance({ employeeId, lang, theme, onThemeTog
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
-  const [pushState, setPushState] = useState<"idle"|"working"|"enabled"|"unsupported"|"error">("idle");
-  const [pushMessage, setPushMessage] = useState("");
-  function urlBase64ToUint8Array(value: string) {
-    const padding = "=".repeat((4 - value.length % 4) % 4);
-    const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
-    const raw = window.atob(base64);
-    return Uint8Array.from([...raw].map((char) => char.charCodeAt(0)));
-  }
-  async function enablePush() {
-    if (!supabase) return;
-    const vapidPublicKey = (import.meta as any).env.VITE_WEB_PUSH_PUBLIC_KEY as string | undefined;
-    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
-      setPushState("unsupported"); setPushMessage(ar ? "هذا المتصفح لا يدعم إشعارات الويب." : "This browser does not support web push."); return;
-    }
-    if (!vapidPublicKey) {
-      setPushState("error"); setPushMessage(ar ? "إعداد مفتاح الإشعارات غير مكتمل بعد." : "Push notification setup is not complete yet."); return;
-    }
-    setPushState("working"); setPushMessage("");
-    try {
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted") throw new Error(ar ? "لم يتم منح إذن الإشعارات." : "Notification permission was not granted.");
-      const registration = await navigator.serviceWorker.ready;
-      const subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(vapidPublicKey)
-      });
-      const { data: userData, error: userError } = await supabase.auth.getUser();
-      if (userError || !userData.user) throw new Error("Authentication required.");
-      const payload = subscription.toJSON();
-      const { error: saveError } = await supabase.from("push_subscriptions").upsert({
-        user_id: userData.user.id,
-        endpoint: payload.endpoint,
-        subscription: payload,
-        device_label: /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "iPhone" : "Employee device",
-        updated_at: new Date().toISOString()
-      }, { onConflict: "endpoint" });
-      if (saveError) throw saveError;
-      setPushState("enabled");
-      setPushMessage(ar ? "تم تفعيل تذكيرات الحضور على هذا الجهاز." : "Attendance reminders are enabled on this device.");
-    } catch (err) {
-      setPushState("error");
-      setPushMessage(err instanceof Error ? err.message : "Unable to enable notifications.");
-    }
-  }
   async function refresh() {
     if (!supabase) return;
     const { data, error: err } = await supabase.from("attendance").select("id,check_in,check_out,status").eq("employee_id", employeeId).eq("attendance_date", localDate()).maybeSingle();
@@ -124,13 +80,6 @@ export default function EmployeeAttendance({ employeeId, lang, theme, onThemeTog
         <div className="stat-card"><CalendarCheck size={19}/><span>{ar ? "وقت الخروج" : "Check out"}</span><strong style={{ fontSize: 23 }}>{localTime(record?.check_out ?? null)}</strong></div>
       </div>
       {error && <div className="error-box">{error}</div>}
-      <div style={{display:"grid",gap:7,margin:"8px 0"}}>
-        <button type="button" className="secondary-button" disabled={pushState==="working"||pushState==="enabled"} onClick={enablePush}>
-          {pushState==="working" ? (ar ? "جارٍ التفعيل..." : "Enabling...") : pushState==="enabled" ? (ar ? "الإشعارات مفعّلة ✓" : "Notifications enabled ✓") : (ar ? "تفعيل تذكيرات الحضور على الهاتف" : "Enable phone attendance reminders")}
-        </button>
-        {pushMessage && <p role="status" style={{fontSize:12,margin:0,color:pushState==="error"?"#c44":"#648"}}>{pushMessage}</p>}
-      </div>
-
       <div style={{ display: "grid", gap: 10 }}>
         <button className="primary-button full-button" disabled={busy || loading || Boolean(record?.check_in)} onClick={checkIn}>{record?.check_in ? (ar ? "تم تسجيل الحضور ✓" : "Checked In ✓") : (ar ? "تسجيل الحضور" : "Check In")}</button>
         <button className="secondary-button" style={{ padding: 13 }} disabled={busy || loading || !record?.check_in || Boolean(record?.check_out)} onClick={checkOut}>{record?.check_out ? (ar ? "تم تسجيل الانصراف ✓" : "Checked Out ✓") : (ar ? "تسجيل الانصراف" : "Check Out")}</button>
