@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { Bell, CheckCheck, Send, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
@@ -62,7 +63,7 @@ export default function NotificationCenter({lang, isAdmin=false}:{lang:"ar"|"en"
     const {error} = await supabase.from("notifications").update({read_at:new Date().toISOString()}).eq("user_id",userData.user.id).is("read_at",null);
     if (!error) await load();
   }
-  async function sendNotice(e:React.FormEvent) {
+  async function sendNotice(e:FormEvent) {
     e.preventDefault();
     if (!supabase || !title.trim() || !body.trim()) return;
     setBusy(true); setMessage("");
