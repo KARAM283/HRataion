@@ -35,7 +35,8 @@ export default function NotificationCenter({lang, isAdmin=false}:{lang:"ar"|"en"
     const channel = supabase.channel("hrration-notifications")
       .on("postgres_changes",{event:"*",schema:"public",table:"notifications"},()=>{void load();})
       .subscribe();
-    const refreshTimer = window.setInterval(() => { void load(); }, 20000);\n    return () => { window.clearInterval(refreshTimer); void supabase?.removeChannel(channel); };
+    const refreshTimer = window.setInterval(() => { void load(); }, 20000);
+    return () => { window.clearInterval(refreshTimer); void supabase?.removeChannel(channel); };
   },[load]);
 
   useEffect(() => {
