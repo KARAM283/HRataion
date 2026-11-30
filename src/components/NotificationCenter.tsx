@@ -5,7 +5,7 @@ import { supabase } from "../lib/supabase";
 
 type Notice = { id:string; title:string; body:string; notification_type:string; read_at:string|null; created_at:string };
 type Recipient = { user_id:string; label:string };
-const VAPID_PUBLIC_KEY = "BBkpxRelKcS-zYaFAX48GfbOeVP_EEbVL7xzT-bk6s3qih_T790E1gHPjPCG9BkJcgYjoNfeWrk4XKwFYxhDoyc";
+const VAPID_PUBLIC_KEY = "BETVm0kMlKE3hA9wgHFFXWRzx5VOO6PR6Gp5noaqwD07yw3WDvbNxjJjyK5CCWA_pIKJ62nGj4-pYAYEgt7p9zw";
 function urlBase64ToUint8Array(value:string) {
   const padding = "=".repeat((4 - value.length % 4) % 4);
   const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
