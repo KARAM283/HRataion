@@ -119,15 +119,8 @@ export default function NotificationCenter({lang, isAdmin=false}:{lang:"ar"|"en"
     const rows = targets.map(x=>({user_id:x.user_id,title:title.trim(),body:body.trim(),notification_type:"admin_announcement",route:"/",created_by:userData.user!.id}));
     const {error} = await supabase.from("hrration_notifications").insert(rows);
     if (error) {setMessage(error.message);setBusy(false);return;}
-    const {data:sessionData} = await supabase.auth.getSession();
-    const {data:pushResult,error:pushError} = await supabase.functions.invoke("send-push-notification",{
-      body:{user_ids:targets.map(x=>x.user_id),title:title.trim(),body:body.trim(),url:"/"},
-      headers: sessionData.session ? {Authorization:`Bearer ${sessionData.session.access_token}`} : {}
-    });
     setTitle(""); setBody(""); setCompose(false);
-    setMessage(pushError
-      ? (ar?"تم إرسال الإشعار داخل التطبيق، لكن تعذر إرسال إشعار الجهاز: ":"In-app notice sent, but device push failed: ")+pushError.message
-      : (ar?`تم الإرسال. إشعارات الأجهزة: ${pushResult?.sent ?? 0}`:`Sent. Device notifications: ${pushResult?.sent ?? 0}`));
+    setMessage(ar?"تم إرسال الإشعار، وسيصل إلى الأجهزة التي فعّلت الإشعارات.":"Notification sent. It will reach devices that have enabled notifications.");
     setBusy(false);
     await load();
   }
