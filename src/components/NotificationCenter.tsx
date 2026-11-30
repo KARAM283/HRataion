@@ -136,7 +136,7 @@ export default function NotificationCenter({lang, isAdmin=false}:{lang:"ar"|"en"
     </button>
     {open&&<div className="notification-popover" dir={ar?"rtl":"ltr"}>
       <div className="notification-head"><div><strong>{ar?"الإشعارات":"Notifications"}</strong><small>{unread} {ar?"غير مقروء":"unread"}</small></div><div className="notification-head-actions">{unread>0&&<button className="notification-text-button" onClick={markAll}><CheckCheck size={14}/>{ar?"قراءة الكل":"Mark all read"}</button>}<button className="icon-button" onClick={()=>setOpen(false)}><X size={16}/></button></div></div>
-      {pushState!=="unsupported"&&<button className="notification-compose-trigger" onClick={enablePush} disabled={busy||pushState==="enabled"}><BellRing size={15}/>{pushState==="enabled"?(ar?"إشعارات الجهاز مفعّلة":"Device notifications enabled"):(ar?"تفعيل إشعارات الجهاز":"Enable device notifications")}</button>}
+      {pushState!=="unsupported"&&<button className="notification-compose-trigger" onClick={enablePush} disabled={busy}><BellRing size={15}/>{pushState==="enabled"?(ar?"إعادة تسجيل إشعارات الجهاز":"Refresh device notifications"):(ar?"تفعيل إشعارات الجهاز":"Enable device notifications")}</button>}
       {isAdmin&&<button className="notification-compose-trigger" onClick={()=>setCompose(v=>!v)}><Send size={15}/>{ar?"إرسال تعميم للموظفين":"Send staff announcement"}</button>}
       {compose&&isAdmin&&<form className="notification-compose" onSubmit={sendNotice}>
         <select value={target} onChange={e=>setTarget(e.target.value)}><option value="all">{ar?"جميع الموظفين":"All employees"}</option>{recipients.map(r=><option key={r.user_id} value={r.user_id}>{r.label}</option>)}</select>
