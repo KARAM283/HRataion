@@ -78,6 +78,11 @@ export default function NotificationCenter({lang, isAdmin=false}:{lang:"ar"|"en"
       const permission = await Notification.requestPermission();
       if (permission !== "granted") throw new Error(ar?"لم تسمح بإرسال الإشعارات. فعّل الإذن من إعدادات الموقع.":"Notification permission was not granted.");
       const registration = await navigator.serviceWorker.register("/sw.js");
+      const previous = await registration.pushManager.getSubscription();
+      if (previous) {
+        await supabase.from("push_subscriptions").delete().eq("endpoint", previous.endpoint);
+        await previous.unsubscribe();
+      }
       const subscription = await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(VAPID_PUBLIC_KEY)});
       const {data:userData,error:userError} = await supabase.auth.getUser();
       if (userError || !userData.user) throw new Error(ar?"انتهت جلسة الدخول.":"Your session expired.");
