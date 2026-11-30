@@ -21,7 +21,7 @@ export default function NotificationCenter({lang, isAdmin=false}:{lang:"ar"|"en"
 
   const load = useCallback(async () => {
     if (!supabase) return;
-    const {data,error} = await supabase.from("notifications").select("id,title,body,notification_type,read_at,created_at").order("created_at",{ascending:false}).limit(40);
+    const {data,error} = await supabase.from("hrration_notifications").select("id,title,body,notification_type,read_at,created_at").order("created_at",{ascending:false}).limit(40);
     if (!error) {
       const rows = (data || []) as Notice[];
       setItems(rows);
@@ -33,7 +33,7 @@ export default function NotificationCenter({lang, isAdmin=false}:{lang:"ar"|"en"
     void load();
     if (!supabase) return;
     const channel = supabase.channel("hrration-notifications")
-      .on("postgres_changes",{event:"*",schema:"public",table:"notifications"},()=>{void load();})
+      .on("postgres_changes",{event:"*",schema:"public",table:"hrration_notifications"},()=>{void load();})
       .subscribe();
     const refreshTimer = window.setInterval(() => { void load(); }, 20000);
     return () => { window.clearInterval(refreshTimer); void supabase?.removeChannel(channel); };
@@ -52,7 +52,7 @@ export default function NotificationCenter({lang, isAdmin=false}:{lang:"ar"|"en"
 
   async function markRead(id:string) {
     if (!supabase) return;
-    const {error} = await supabase.from("notifications").update({read_at:new Date().toISOString()}).eq("id",id);
+    const {error} = await supabase.from("hrration_notifications").update({read_at:new Date().toISOString()}).eq("id",id);
     if (!error) await load();
   }
   async function markAll() {
@@ -61,7 +61,7 @@ export default function NotificationCenter({lang, isAdmin=false}:{lang:"ar"|"en"
     if (!ids.length) return;
     const {data:userData} = await supabase.auth.getUser();
     if (!userData.user) return;
-    const {error} = await supabase.from("notifications").update({read_at:new Date().toISOString()}).eq("user_id",userData.user.id).is("read_at",null);
+    const {error} = await supabase.from("hrration_notifications").update({read_at:new Date().toISOString()}).eq("user_id",userData.user.id).is("read_at",null);
     if (!error) await load();
   }
   async function sendNotice(e:FormEvent) {
@@ -73,7 +73,7 @@ export default function NotificationCenter({lang, isAdmin=false}:{lang:"ar"|"en"
     const targets = target==="all" ? recipients : recipients.filter(x=>x.user_id===target);
     if (!targets.length) {setMessage(ar?"لا يوجد موظفون نشطون.":"No active employees found.");setBusy(false);return;}
     const rows = targets.map(x=>({user_id:x.user_id,title:title.trim(),body:body.trim(),notification_type:"admin_announcement",route:"/",created_by:userData.user!.id}));
-    const {error} = await supabase.from("notifications").insert(rows);
+    const {error} = await supabase.from("hrration_notifications").insert(rows);
     if (error) setMessage(error.message);
     else {setTitle("");setBody("");setCompose(false);setMessage(ar?"تم إرسال الإشعار.":"Notification sent.");}
     setBusy(false);
