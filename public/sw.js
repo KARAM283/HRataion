@@ -1,4 +1,4 @@
-const CACHE_NAME = "hrration-shell-v1";
+const CACHE_NAME = "hrration-shell-v2";
 const APP_SHELL = ["/"];
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
@@ -22,7 +22,6 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
-
 self.addEventListener("push", (event) => {
   let payload = {};
   try { payload = event.data ? event.data.json() : {}; } catch { payload = { body: event.data?.text() || "" }; }
@@ -31,9 +30,9 @@ self.addEventListener("push", (event) => {
     body: payload.body || "تذكير بالحضور والانصراف",
     icon: "/hrration-app-icon.svg",
     badge: "/hrration-app-icon.svg",
-    tag: payload.tag || "hrration-attendance",
-    renotify: false,
-    data: { url: payload.url || "/"}
+    tag: payload.tag || "hrration-notification",
+    renotify: true,
+    data: { url: payload.url || "/" }
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
