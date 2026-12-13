@@ -11,6 +11,7 @@ import CVBank from "./components/CVBank";
 import AdminPasswordChange from "./components/AdminPasswordChange";
 import OfficeAccessGate from "./components/OfficeAccessGate";
 import NotificationCenter from "./components/NotificationCenter";
+import { getPreciseCurrentPosition } from "./lib/location";
 
 type Employee = { id: string; employee_code: string | null; full_name: string; email: string | null; phone: string | null; position: string | null; status: string | null; hire_date: string | null; salary: number | null; department_id: string | null; shift_type: "9-3" | "9-5" | null };
 type Department = { id:string; name:string };
@@ -179,14 +180,10 @@ function LoginLocationCheck({lang}:{lang:"ar"|"en"}) {
   const [checking,setChecking]=useState(false);
   const [result,setResult]=useState<"inside"|"outside"|"denied"|"unsupported"|"error"|null>(null);
   const [detail,setDetail]=useState("");
-  function checkLocation(){
+  async function checkLocation(){
     setChecking(true);setResult(null);setDetail("");
-    if(!navigator.geolocation){
-      setResult("unsupported");setChecking(false);
-      setDetail(lang==="ar"?"هذا المتصفح لا يدعم تحديد الموقع. افتح الرابط باستخدام Safari أو Chrome.":"This browser does not support location. Open this page in Safari or Chrome.");
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(({coords})=>{
+    try {
+      const { coords } = await getPreciseCurrentPosition();
       const rad=(v:number)=>v*Math.PI/180;
       const dLat=rad(coords.latitude-36.36056931159832);
       const dLon=rad(coords.longitude-43.14616438172047);
@@ -194,7 +191,9 @@ function LoginLocationCheck({lang}:{lang:"ar"|"en"}) {
       const distance=6371000*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
       if(coords.accuracy>100){
         setResult("error");
-        setDetail(lang==="ar"?"دقة الموقع ضعيفة. فعّل الموقع الدقيق (Precise Location) وحاول مرة ثانية.":"Location accuracy is low. Enable Precise Location and try again.");
+        setDetail(lang==="ar"
+          ? `دقة الموقع الحالية حوالي ${Math.round(coords.accuracy)} متر. فعّل Precise Location وGPS وحاول مرة ثانية.`
+          : `Current location accuracy is about ${Math.round(coords.accuracy)} metres. Enable Precise Location and GPS, then try again.`);
       } else if(distance<=100){
         setResult("inside");
         setDetail(lang==="ar"?"موقعك ضمن نطاق المكتب. تقدر تسجّل الدخول.":"Your location is within the office area. You can sign in.");
@@ -202,19 +201,20 @@ function LoginLocationCheck({lang}:{lang:"ar"|"en"}) {
         setResult("outside");
         setDetail(lang==="ar"?"أنت خارج نطاق المكتب. الموظفون يحتاجون الوجود داخل المكتب لفتح مساحة العمل.":"You are outside the office area. Employees must be at the office to access the workspace.");
       }
-      setChecking(false);
-    },(err)=>{
-      setResult(err.code===err.PERMISSION_DENIED?"denied":"error");
-      setDetail(err.code===err.PERMISSION_DENIED
+    } catch(err) {
+      const denied=err instanceof Error&&err.message==="LOCATION_PERMISSION_DENIED";
+      setResult(denied?"denied":"error");
+      setDetail(denied
         ? (lang==="ar"
-          ? "تم رفض إذن الموقع. على iPhone: Settings > Privacy & Security > Location Services، ثم Safari Websites أو إعدادات الموقع واختر Allow. بعدها ارجع واضغط إعادة فحص الموقع."
-          : "Location permission was denied. On iPhone, open Settings > Privacy & Security > Location Services, allow location for Safari, then return and check again.")
-        : (lang==="ar"?"تعذر تحديد الموقع. تأكد من تشغيل GPS وأن الصفحة مفتوحة عبر HTTPS، ثم أعد المحاولة.":"Could not get your location. Enable GPS, make sure this page uses HTTPS, and try again."));
+          ? "صلاحية الموقع الدقيق مرفوضة. افتح إعدادات التطبيق > الأذونات > الموقع، واختر السماح أثناء الاستخدام وفعّل الموقع الدقيق."
+          : "Precise location permission is denied. Open App settings > Permissions > Location, allow it while using the app, and enable precise location.")
+        : (lang==="ar"?"تعذر تحديد الموقع. شغّل GPS وفعّل الموقع الدقيق، ثم أعد المحاولة.":"Could not get your location. Turn on GPS and enable precise location, then try again."));
+    } finally {
       setChecking(false);
-    },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+    }
   }
   return <div style={{display:"grid",gap:7,margin:"2px 0 4px"}}>
-    <button type="button" className="secondary-button full-button" onClick={checkLocation} disabled={checking} style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
+    <button type="button" className="secondary-button full-button" onClick={()=>void checkLocation()} disabled={checking} style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
       {checking?<RefreshCw size={16} className="spin"/>:<MapPin size={16}/>}
       {checking?(lang==="ar"?"جارٍ فحص الموقع...":"Checking location..."):(lang==="ar"?"فحص الموقع / إعادة الفحص":"Check / Recheck location")}
     </button>
