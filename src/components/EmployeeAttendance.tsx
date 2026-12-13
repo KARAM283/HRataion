@@ -4,6 +4,7 @@ import { GlassCard } from "./Glass";
 import { supabase } from "../lib/supabase";
 import NotificationCenter from "./NotificationCenter";
 import CheckInReminder from "./CheckInReminder";
+import { getPreciseCurrentPosition } from "../lib/location";
 
 type RecordRow = { id: string; check_in: string | null; check_out: string | null; status: string | null };
 
@@ -29,32 +30,18 @@ export default function EmployeeAttendance({ employeeId, lang, theme, onThemeTog
     setLoading(false);
   }
   useEffect(() => { void refresh(); }, [employeeId]);
-  function getCurrentLocation(): Promise<GeolocationPosition> {
-    return new Promise((resolve, reject) => {
-      if (!navigator.geolocation) {
-        reject(new Error(ar ? "متصفحك لا يدعم تحديد الموقع." : "Your browser does not support location services."));
-        return;
-      }
-      navigator.geolocation.getCurrentPosition(
-        resolve,
-        (geoError) => {
-          const message = geoError.code === geoError.PERMISSION_DENIED
-            ? (ar ? "فعّل صلاحية الموقع للمتصفح حتى تسجل الحضور." : "Allow location access in your browser to record attendance.")
-            : geoError.code === geoError.TIMEOUT
-              ? (ar ? "تعذر تحديد موقعك. حاول مرة ثانية." : "Location timed out. Please try again.")
-              : (ar ? "تعذر تحديد موقعك. تأكد من تشغيل GPS." : "Unable to get your location. Make sure GPS is enabled.");
-          reject(new Error(message));
-        },
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-      );
-    });
-  }
+
   async function submitAttendance(action: "check_in" | "check_out") {
     if (!supabase || (action === "check_out" && !record)) return;
     setBusy(true); setError("");
     try {
-      const position = await getCurrentLocation();
+      const position = await getPreciseCurrentPosition();
       const { latitude, longitude, accuracy } = position.coords;
+      if (accuracy > 100) {
+        throw new Error(ar
+          ? `دقة الموقع ضعيفة حالياً (حوالي ${Math.round(accuracy)} متر). فعّل Precise Location وGPS وحاول مرة أخرى.`
+          : `Location accuracy is too low (about ${Math.round(accuracy)} metres). Enable Precise Location and GPS, then try again.`);
+      }
       const { error: err } = await supabase.rpc(
         action === "check_in" ? "employee_check_in" : "employee_check_out",
         { p_latitude: latitude, p_longitude: longitude, p_accuracy: accuracy }
@@ -62,7 +49,14 @@ export default function EmployeeAttendance({ employeeId, lang, theme, onThemeTog
       if (err) setError(err.message);
       else await refresh();
     } catch (locationError) {
-      setError(locationError instanceof Error ? locationError.message : (ar ? "تعذر التحقق من الموقع." : "Unable to verify your location."));
+      const denied = locationError instanceof Error && locationError.message === "LOCATION_PERMISSION_DENIED";
+      setError(denied
+        ? (ar
+          ? "صلاحية الموقع الدقيق مرفوضة. افتح إعدادات التطبيق > الأذونات > الموقع، واختر السماح أثناء الاستخدام وفعّل الموقع الدقيق."
+          : "Precise location permission is denied. Open App settings > Permissions > Location, allow it while using the app, and enable precise location.")
+        : locationError instanceof Error
+          ? locationError.message
+          : (ar ? "تعذر التحقق من الموقع." : "Unable to verify your location."));
     } finally {
       setBusy(false);
     }
