@@ -7,6 +7,7 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -56,6 +57,8 @@ jobs:
                   frames.extend(struct.pack("<h", sample))
               audio.writeframes(frames)
           PY
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
       - name: Build debug APK
         run: |
           chmod +x android/gradlew
