@@ -36,11 +36,23 @@ export default function CheckInReminder({ lang }: { lang: "en" | "ar" }) {
       let exact = true;
       if (Capacitor.getPlatform() === "android") {
         const exactStatus = await LocalNotifications.checkExactNotificationSetting();
-        exact = exactStatus.granted;
+        exact = exactStatus.exact_alarm === "granted";
         if (!exact) {
           await LocalNotifications.changeExactNotificationSetting();
-          exact = (await LocalNotifications.checkExactNotificationSetting()).granted;
+          exact = (await LocalNotifications.checkExactNotificationSetting()).exact_alarm === "granted";
         }
+      }
+
+      if (Capacitor.getPlatform() === "android") {
+        await LocalNotifications.createChannel({
+          id: "hrration-checkin",
+          name: "Check-in Alarm",
+          description: "Daily 9:00 AM attendance reminder",
+          importance: 5,
+          sound: "hrration_alarm.wav",
+          vibration: true,
+          visibility: 1
+        });
       }
 
       await LocalNotifications.cancel({ notifications: [{ id: REMINDER_ID }] });
@@ -50,7 +62,8 @@ export default function CheckInReminder({ lang }: { lang: "en" | "ar" }) {
           title: ar ? "حان وقت تسجيل الحضور" : "Time to Check In",
           body: ar ? "افتح HRration وسجّل حضورك للدوام." : "Open HRration and record your attendance.",
           schedule: { on: { hour: 9, minute: 0 }, allowWhileIdle: true },
-          sound: "hrration_alarm.wav",
+          channelId: Capacitor.getPlatform() === "android" ? "hrration-checkin" : undefined,
+          sound: Capacitor.getPlatform() === "ios" ? "default" : undefined,
           extra: { route: "/attendance" }
         }]
       });
