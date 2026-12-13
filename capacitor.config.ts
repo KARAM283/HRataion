@@ -9,7 +9,7 @@ const config: CapacitorConfig = {
     LocalNotifications: {
       sound: "hrration_alarm.wav",
       iconColor: "#004A46",
-      presentationOptions: ["badge", "sound", "alert"]
+      presentationOptions: ["badge", "sound", "banner", "list"]
     }
   }
 };
