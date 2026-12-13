@@ -54,10 +54,15 @@ jobs:
           import re, math, struct, wave
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           data = manifest.read_text()
-          permission = '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />'
-          if permission not in data:
-              data = re.sub(r'(<manifest[^>]*>)', r'\1\n    ' + permission, data, count=1)
-              manifest.write_text(data)
+          permissions = [
+              '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />',
+              '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
+              '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
+          ]
+          for permission in permissions:
+              if permission not in data:
+                  data = re.sub(r'(<manifest[^>]*>)', lambda match: match.group(1) + '\\n    ' + permission, data, count=1)
+          manifest.write_text(data)
           raw = Path("android/app/src/main/res/raw")
           raw.mkdir(parents=True, exist_ok=True)
           target = raw / "hrration_alarm.wav"
