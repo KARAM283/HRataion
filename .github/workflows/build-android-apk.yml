@@ -21,16 +21,32 @@ jobs:
         run: npm install
       - name: Build web app
         env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-        run: |
-          test -n "$VITE_SUPABASE_URL" || (echo "Missing GitHub Actions secret: VITE_SUPABASE_URL" && exit 1)
-          test -n "$VITE_SUPABASE_ANON_KEY" || (echo "Missing GitHub Actions secret: VITE_SUPABASE_ANON_KEY" && exit 1)
-          npm run build
+          VITE_SUPABASE_URL: https://wnuestxmvscvgflemnem.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_U5AUI8V4y0lAVepsaHSk1Q_82VCD0M7
+        run: npm run build
       - name: Generate Android project
         run: npx cap add android
       - name: Sync Capacitor plugins
         run: npx cap sync android
+      - name: Apply BlueLine Android launcher icon
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin
+          mkdir -p android/app/src/main/res/mipmap-mdpi android/app/src/main/res/mipmap-hdpi android/app/src/main/res/mipmap-xhdpi android/app/src/main/res/mipmap-xxhdpi android/app/src/main/res/mipmap-xxxhdpi android/app/src/main/res/mipmap-anydpi-v26
+          for spec in "mdpi 48 108" "hdpi 72 162" "xhdpi 96 216" "xxhdpi 144 324" "xxxhdpi 192 432"; do
+            set -- $spec
+            density="$1"; legacy="$2"; foreground="$3"
+            rsvg-convert -w "$legacy" -h "$legacy" public/blueline-app-icon.svg > "android/app/src/main/res/mipmap-$density/ic_launcher.png"
+            cp "android/app/src/main/res/mipmap-$density/ic_launcher.png" "android/app/src/main/res/mipmap-$density/ic_launcher_round.png"
+            rsvg-convert -w "$foreground" -h "$foreground" public/blueline-app-icon.svg > "android/app/src/main/res/mipmap-$density/ic_launcher_foreground.png"
+          done
+          cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'XML'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@android:color/white"/>
+              <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+          </adaptive-icon>
+          XML
+          cp android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
       - name: Add exact-alarm permission and alarm sound
         run: |
           python3 - <<'PY'
