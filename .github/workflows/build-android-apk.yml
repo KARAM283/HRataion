@@ -61,7 +61,7 @@ jobs:
           ]
           for permission in permissions:
               if permission not in data:
-                  data = re.sub(r'(<manifest[^>]*>)', lambda match: match.group(1) + '\\n    ' + permission, data, count=1)
+                  data = re.sub(r'(<manifest[^>]*>)', lambda match: match.group(1) + "\\n    " + permission, data, count=1)
           manifest.write_text(data)
           raw = Path("android/app/src/main/res/raw")
           raw.mkdir(parents=True, exist_ok=True)
