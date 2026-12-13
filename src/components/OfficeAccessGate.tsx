@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { LogOut, MapPin, RefreshCw, ShieldAlert } from "lucide-react";
+import { getPreciseCurrentPosition } from "../lib/location";
 
 const OFFICE = { latitude: 36.36056931159832, longitude: 43.14616438172047, radius: 100 };
 
@@ -17,46 +18,45 @@ export default function OfficeAccessGate({ children, lang, onSignOut }: { childr
   const [state, setState] = useState<"checking" | "allowed" | "blocked">("checking");
   const [message, setMessage] = useState("");
 
-  const verifyLocation = useCallback(() => {
+  const verifyLocation = useCallback(async () => {
     setState("checking");
     setMessage("");
-    if (!("geolocation" in navigator)) {
-      setState("blocked");
-      setMessage(lang === "ar" ? "المتصفح لا يدعم تحديد الموقع." : "This browser does not support location access.");
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        if (coords.accuracy > 100) {
-          setState("blocked");
-          setMessage(lang === "ar"
-            ? "دقة الموقع غير كافية. فعّل الموقع الدقيق وحاول مرة أخرى."
-            : "Location accuracy is insufficient. Enable precise location and try again.");
-          return;
-        }
-        const distance = distanceMeters(coords.latitude, coords.longitude, OFFICE.latitude, OFFICE.longitude);
-        if (distance <= OFFICE.radius) {
-          setState("allowed");
-          setMessage("");
-        } else {
-          setState("blocked");
-          setMessage(lang === "ar"
-            ? "هذا النظام متاح للموظفين من داخل مقر الشركة فقط."
-            : "Employee access is available only from the company office.");
-        }
-      },
-      (error) => {
+    try {
+      const { coords } = await getPreciseCurrentPosition();
+      if (coords.accuracy > 100) {
         setState("blocked");
-        setMessage(error.code === error.PERMISSION_DENIED
-          ? (lang === "ar" ? "اسمح للمتصفح بالوصول إلى موقعك حتى تتمكن من فتح النظام." : "Allow location access to open the employee workspace.")
-          : (lang === "ar" ? "تعذر تحديد موقعك. تحقق من إعدادات GPS وحاول مجدداً." : "Unable to verify your location. Check GPS and try again."));
-      },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-    );
+        setMessage(lang === "ar"
+          ? `دقة الموقع الحالية حوالي ${Math.round(coords.accuracy)} متر، وهي غير كافية. فعّل Precise Location وGPS وحاول مرة أخرى.`
+          : `Current location accuracy is about ${Math.round(coords.accuracy)} metres. Enable Precise Location and GPS, then try again.`);
+        return;
+      }
+      const distance = distanceMeters(coords.latitude, coords.longitude, OFFICE.latitude, OFFICE.longitude);
+      if (distance <= OFFICE.radius) {
+        setState("allowed");
+        setMessage("");
+      } else {
+        setState("blocked");
+        setMessage(lang === "ar"
+          ? "هذا النظام متاح للموظفين من داخل مقر الشركة فقط."
+          : "Employee access is available only from the company office.");
+      }
+    } catch (error) {
+      setState("blocked");
+      const denied = error instanceof Error && error.message === "LOCATION_PERMISSION_DENIED";
+      const unsupported = error instanceof Error && error.message === "GEOLOCATION_UNSUPPORTED";
+      setMessage(denied
+        ? (lang === "ar"
+          ? "صلاحية الموقع الدقيق مرفوضة. افتح إعدادات التطبيق > الأذونات > الموقع، واختر السماح أثناء الاستخدام وفعّل الموقع الدقيق."
+          : "Precise location permission is denied. Open App settings > Permissions > Location, allow it while using the app, and enable precise location.")
+        : unsupported
+          ? (lang === "ar" ? "الهاتف لا يدعم خدمة تحديد الموقع." : "This device does not support location services.")
+          : (lang === "ar"
+            ? "تعذر تحديد موقعك. شغّل GPS وفعّل الموقع الدقيق، ثم حاول مرة أخرى."
+            : "Unable to get your location. Turn on GPS and enable precise location, then try again."));
+    }
   }, [lang]);
 
-  useEffect(() => { verifyLocation(); }, [verifyLocation]);
+  useEffect(() => { void verifyLocation(); }, [verifyLocation]);
 
   if (state === "allowed") return <>{children}</>;
 
@@ -74,7 +74,7 @@ export default function OfficeAccessGate({ children, lang, onSignOut }: { childr
           ? (lang === "ar" ? "يرجى الانتظار بينما نتحقق من وجودك داخل مقر الشركة." : "Please wait while we verify that you are at the company office.")
           : message}</p>
         <div style={{ display: "grid", gap: 10, marginTop: 8 }}>
-          <button className="primary-button full-button" onClick={verifyLocation} disabled={state === "checking"}>
+          <button className="primary-button full-button" onClick={() => void verifyLocation()} disabled={state === "checking"}>
             <RefreshCw size={16} /> {lang === "ar" ? "فحص الموقع / إعادة الفحص" : "Check / Recheck location"}
           </button>
           <button className="secondary-button full-button" onClick={onSignOut}>
