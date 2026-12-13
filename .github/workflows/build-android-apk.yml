@@ -1,0 +1,70 @@
+name: Build Android APK
+on:
+  push:
+    branches: [main, feature/android-apk-checkin-alarm]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install dependencies
+        run: npm install
+      - name: Build web app
+        run: npm run build
+      - name: Generate Android project
+        run: npx cap add android
+      - name: Sync Capacitor plugins
+        run: npx cap sync android
+      - name: Add exact-alarm permission and alarm sound
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, math, struct, wave
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          data = manifest.read_text()
+          permission = '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />'
+          if permission not in data:
+              data = re.sub(r'(<manifest[^>]*>)', r'\1\n    ' + permission, data, count=1)
+              manifest.write_text(data)
+          raw = Path("android/app/src/main/res/raw")
+          raw.mkdir(parents=True, exist_ok=True)
+          target = raw / "hrration_alarm.wav"
+          rate, duration = 22050, 3.8
+          notes = [(880, .00, .42), (1174, .48, .90), (988, .96, 1.38), (1318, 1.44, 1.95),
+                   (880, 2.02, 2.42), (1174, 2.48, 2.92), (1568, 2.98, 3.70)]
+          with wave.open(str(target), "wb") as audio:
+              audio.setnchannels(1); audio.setsampwidth(2); audio.setframerate(rate)
+              frames = bytearray()
+              for i in range(int(rate * duration)):
+                  t = i / rate
+                  value = 0.0
+                  for freq, start, end in notes:
+                      if start <= t <= end:
+                          edge = min(t-start, end-t, .05)
+                          envelope = max(0.0, min(1.0, edge/.05))
+                          value += math.sin(2*math.pi*freq*t) * envelope
+                  sample = int(max(-1, min(1, value * .24)) * 32767)
+                  frames.extend(struct.pack("<h", sample))
+              audio.writeframes(frames)
+          PY
+      - name: Build debug APK
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HRration-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
