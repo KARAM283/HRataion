@@ -12,6 +12,7 @@
   "dependencies": {
     "@capacitor/android": "^7.0.0",
     "@capacitor/core": "^7.0.0",
+    "@capacitor/geolocation": "^7.1.5",
     "@capacitor/local-notifications": "^7.0.0",
     "@supabase/supabase-js": "^2.57.0",
     "lucide-react": "^0.468.0",
