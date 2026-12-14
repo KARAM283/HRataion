@@ -5,7 +5,8 @@ import { supabase } from "../lib/supabase";
 type Attendance={id:string;employee_id:string;attendance_date:string;check_in:string|null;check_out:string|null;status:string|null};
 type Employee={id:string;full_name:string;employee_code:string|null;status?:string|null;hire_date?:string|null;shift_type?:"9-3"|"9-5"|null};
 type ReportRow={id:string;employee_id:string;attendance_date:string;check_in:string|null;check_out:string|null;status:string;late_minutes:number;overtime_minutes:number;missing_minutes:number};
-type HourlyLeave={id:string;employee_id:string;leave_date:string;left_at:string;returned_at:string|null;status:string};\ntype EmployeeNote={id:string;employee_id:string;note_date:string;note_text:string};
+type HourlyLeave={id:string;employee_id:string;leave_date:string;left_at:string;returned_at:string|null;status:string};
+type EmployeeNote={id:string;employee_id:string;note_date:string;note_text:string};
 
 const baghdadToday=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Baghdad",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const minutesAt=(value:string|null)=>{if(!value)return null;const d=new Date(value);return Number.isNaN(d.getTime())?null:Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Baghdad",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(d).slice(0,2))*60+Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Baghdad",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(d).slice(3,5));};
@@ -43,7 +44,9 @@ export function HRModules({lang}:{section:"reports";lang:"en"|"ar"}){
  const leaveRows=hourlyLeaves.filter(l=>dateList.includes(l.leave_date)&&(selectedEmployee==="all"||l.employee_id===selectedEmployee)&&reportEmployees.some(e=>e.id===l.employee_id));
  const leaveMinutes=leaveRows.reduce((n,l)=>n+(l.returned_at?Math.max(0,Math.round((new Date(l.returned_at).getTime()-new Date(l.left_at).getTime())/60000)):0),0);
  const excessLeaveMinutes=leaveRows.reduce((n,l)=>n+(l.returned_at?Math.max(0,Math.round((new Date(l.returned_at).getTime()-new Date(l.left_at).getTime())/60000)-120):0),0);
- const leaveByEmployeeDate=new Map(leaveRows.map(l=>[`${l.employee_id}|${l.leave_date}`,l]));\n const noteByEmployeeDate=new Map<string,string[]>();employeeNotes.filter(n=>dateList.includes(n.note_date)&&(selectedEmployee==="all"||n.employee_id===selectedEmployee)&&reportEmployees.some(e=>e.id===n.employee_id)).forEach(n=>{const k=`${n.employee_id}|${n.note_date}`;noteByEmployeeDate.set(k,[...(noteByEmployeeDate.get(k)??[]),n.note_text]);});\n const monthlyNotes=employeeNotes.filter(n=>dateList.includes(n.note_date)&&(selectedEmployee==="all"||n.employee_id===selectedEmployee)&&reportEmployees.some(e=>e.id===n.employee_id));
+ const leaveByEmployeeDate=new Map(leaveRows.map(l=>[`${l.employee_id}|${l.leave_date}`,l]));
+ const noteByEmployeeDate=new Map<string,string[]>();employeeNotes.filter(n=>dateList.includes(n.note_date)&&(selectedEmployee==="all"||n.employee_id===selectedEmployee)&&reportEmployees.some(e=>e.id===n.employee_id)).forEach(n=>{const k=`${n.employee_id}|${n.note_date}`;noteByEmployeeDate.set(k,[...(noteByEmployeeDate.get(k)??[]),n.note_text]);});
+ const monthlyNotes=employeeNotes.filter(n=>dateList.includes(n.note_date)&&(selectedEmployee==="all"||n.employee_id===selectedEmployee)&&reportEmployees.some(e=>e.id===n.employee_id));
  const leaveTime=(v:string|null)=>v?new Date(v).toLocaleTimeString(ar?"ar-IQ":"en-GB",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Baghdad"}):"—";
  const formatTime=(value:string|null)=>value?new Date(value).toLocaleTimeString(ar?"ar-IQ":"en-GB",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Baghdad"}):"—";
  return <section className="hr-module report-page" dir={ar?"rtl":"ltr"}><style>{`
