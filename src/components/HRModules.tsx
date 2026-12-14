@@ -46,7 +46,6 @@ export function HRModules({lang}:{section:"reports";lang:"en"|"ar"}){
  const excessLeaveMinutes=leaveRows.reduce((n,l)=>n+(l.returned_at?Math.max(0,Math.round((new Date(l.returned_at).getTime()-new Date(l.left_at).getTime())/60000)-120):0),0);
  const leaveByEmployeeDate=new Map(leaveRows.map(l=>[`${l.employee_id}|${l.leave_date}`,l]));
  const noteByEmployeeDate=new Map<string,string[]>();employeeNotes.filter(n=>dateList.includes(n.note_date)&&(selectedEmployee==="all"||n.employee_id===selectedEmployee)&&reportEmployees.some(e=>e.id===n.employee_id)).forEach(n=>{const k=`${n.employee_id}|${n.note_date}`;noteByEmployeeDate.set(k,[...(noteByEmployeeDate.get(k)??[]),n.note_text]);});
- const monthlyNotes=employeeNotes.filter(n=>dateList.includes(n.note_date)&&(selectedEmployee==="all"||n.employee_id===selectedEmployee)&&reportEmployees.some(e=>e.id===n.employee_id));
  const leaveTime=(v:string|null)=>v?new Date(v).toLocaleTimeString(ar?"ar-IQ":"en-GB",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Baghdad"}):"—";
  const formatTime=(value:string|null)=>value?new Date(value).toLocaleTimeString(ar?"ar-IQ":"en-GB",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Baghdad"}):"—";
  return <section className="hr-module report-page" dir={ar?"rtl":"ltr"}><style>{`
