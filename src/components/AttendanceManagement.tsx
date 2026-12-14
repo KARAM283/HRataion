@@ -110,7 +110,7 @@ export default function AttendanceManagement({ lang }: { lang: "en" | "ar" }) {
     setBusy(true);setError("");setNotice("");
     const month=selectedDate.slice(0,7)+"-01";
     const record=hourlyDialog.record;
-    const value=stamp(selectedDate,hourlyStage==="departure"?leaveStart:leaveEnd);
+    const value=stamp(hourlyStage==="departure"?selectedDate:(record?.leave_date??selectedDate),hourlyStage==="departure"?leaveStart:leaveEnd);
     if(hourlyStage==="return"&&record&&new Date(value)<new Date(record.left_at)){
       setError(label("Return time must be after departure time.","وقت العودة يجب أن يكون بعد وقت المغادرة."));
       setBusy(false);return;
