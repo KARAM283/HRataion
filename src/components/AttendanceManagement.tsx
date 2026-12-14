@@ -84,49 +84,43 @@ export default function AttendanceManagement({ lang }: { lang: "en" | "ar" }) {
     if(result.error)setError(result.error.message);else{setTimeDialog(null);setNotice(ar?"تم حفظ وقت الدوام.":"Time record saved.");await load();}
     setBusy(false);
   }
+  const [hourlyConfirm,setHourlyConfirm] = useState<{employee:EmployeeRow;record:HourlyLeaveRow|null;kind:"departure"|"return"|"used"}|null>(null);
+  const [hourlyStage,setHourlyStage] = useState<"departure"|"return">("departure");
   function openHourlyLeave(employee:EmployeeRow) {
     setError("");setNotice("");
     const month=selectedDate.slice(0,7)+"-01";
     const record=hourlyLeaves.find(x=>x.employee_id===employee.id&&x.leave_month===month)??null;
-    setLeaveStart(record?timeText(record.left_at):nowBaghdad());
-    setLeaveEnd(record?.returned_at?timeText(record.returned_at):"");
-    setHourlyDialog({employee,record});
+    const kind=record?(record.status==="out"?"return":"used"):"departure";
+    setHourlyConfirm({employee,record,kind});
   }
-  async function saveHourlyLeave(manual:boolean) {
+  function confirmHourlyLeave() {
+    if(!hourlyConfirm)return;
+    if(hourlyConfirm.kind==="used"){
+      setError(label("This month's two-hour allowance has already been used.","تم استهلاك رصيد الساعتين لهذا الشهر."));
+      setHourlyConfirm(null);return;
+    }
+    setHourlyStage(hourlyConfirm.kind);
+    setLeaveStart(hourlyConfirm.kind==="departure"?nowBaghdad():timeText(hourlyConfirm.record?.left_at??null));
+    setLeaveEnd(nowBaghdad());
+    setHourlyDialog({employee:hourlyConfirm.employee,record:hourlyConfirm.record});
+    setHourlyConfirm(null);
+  }
+  async function saveHourlyLeave() {
     if(!supabase||!hourlyDialog||isFriday(selectedDate))return;
     setBusy(true);setError("");setNotice("");
     const month=selectedDate.slice(0,7)+"-01";
     const record=hourlyDialog.record;
-    const left=stamp(selectedDate,leaveStart);
-    const right=leaveEnd?stamp(selectedDate,leaveEnd):null;
-    if(right&&new Date(right)<new Date(left)){setError(label("Return time must be after departure time.","وقت العودة يجب أن يكون بعد وقت المغادرة."));setBusy(false);return;}
-    const payload={employee_id:hourlyDialog.employee.id,leave_month:month,leave_date:selectedDate,left_at:left,returned_at:right,status:right?"returned":"out"};
-    const result=record
-      ? await supabase.from("hourly_leaves").update({leave_date:selectedDate,left_at:left,returned_at:right,status:right?"returned":"out"}).eq("id",record.id)
-      : await supabase.from("hourly_leaves").insert(payload);
-    if(result.error)setError(result.error.code==="23505"?label("This employee has already used the monthly hourly leave.","الموظف استهلك الزمنية الشهرية بالفعل."):result.error.message);
-    else{setHourlyDialog(null);setNotice(manual?label("Hourly leave saved.","تم حفظ الزمنية."):right?label("Return time recorded. Monthly leave used.","تم تسجيل العودة. تم استهلاك زمنية هذا الشهر."):label("Departure time recorded. Monthly leave used.","تم تسجيل المغادرة واستهلاك زمنية هذا الشهر."));await load();}
+    const value=stamp(selectedDate,hourlyStage==="departure"?leaveStart:leaveEnd);
+    if(hourlyStage==="return"&&record&&new Date(value)<new Date(record.left_at)){
+      setError(label("Return time must be after departure time.","وقت العودة يجب أن يكون بعد وقت المغادرة."));
+      setBusy(false);return;
+    }
+    const result=hourlyStage==="departure"
+      ? await supabase.from("hourly_leaves").insert({employee_id:hourlyDialog.employee.id,leave_month:month,leave_date:selectedDate,left_at:value,status:"out"})
+      : await supabase.from("hourly_leaves").update({returned_at:value,status:"returned"}).eq("id",record?.id);
+    if(result.error)setError(result.error.code==="23505"?label("This employee's monthly two-hour allowance has already been used.","تم استهلاك رصيد الساعتين لهذا الشهر."):result.error.message);
+    else{setHourlyDialog(null);setNotice(hourlyStage==="departure"?label("Departure time recorded. Two-hour monthly allowance used.","تم تسجيل وقت المغادرة واحتساب رصيد الساعتين لهذا الشهر."):label("Return time recorded. Extra time has been calculated.","تم تسجيل العودة واحتساب الوقت الزائد إن وجد."));await load();}
     setBusy(false);
-  }
-  async function quickHourlyLeave(employee:EmployeeRow) {
-    if(!supabase||isFriday(selectedDate))return;
-    const month=selectedDate.slice(0,7)+"-01";
-    const existing=hourlyLeaves.find(x=>x.employee_id===employee.id&&x.leave_month===month);
-    if(!existing){
-      setBusy(true);setError("");setNotice("");
-      const result=await supabase.from("hourly_leaves").insert({employee_id:employee.id,leave_month:month,leave_date:selectedDate,left_at:stamp(selectedDate,nowBaghdad()),status:"out"});
-      if(result.error)setError(result.error.code==="23505"?label("This employee has already used the monthly hourly leave.","الموظف استهلك الزمنية الشهرية بالفعل."):result.error.message);
-      else{setNotice(label("Departure recorded. Monthly hourly leave is now used.","تم تسجيل المغادرة واستهلاك زمنية هذا الشهر."));await load();}
-      setBusy(false);return;
-    }
-    if(existing.status==="out"){
-      setBusy(true);setError("");setNotice("");
-      const result=await supabase.from("hourly_leaves").update({returned_at:stamp(selectedDate,nowBaghdad()),status:"returned"}).eq("id",existing.id);
-      if(result.error)setError(result.error.message);
-      else{setNotice(label("Return recorded. Monthly hourly leave is complete.","تم تسجيل العودة واكتمال الزمنية الشهرية."));await load();}
-      setBusy(false);return;
-    }
-    openHourlyLeave(employee);
   }
   async function dayOff(employee:EmployeeRow) {
     if(!supabase||isFriday(selectedDate))return;
@@ -194,7 +188,7 @@ export default function AttendanceManagement({ lang }: { lang: "en" | "ar" }) {
         <div className="att-main">
           <div className="att-datebar"><div><strong>{label("Daily attendance","الحضور اليومي")}</strong><div className="att-summary"><span className="att-chip">{label("Present","حاضر")}: {presentCount}</span><span className="att-chip">{label("Day off","إجازة")}: {offCount}</span><span className="att-chip">{label("No record","بدون تسجيل")}: {absentCount}</span></div></div><span>{selectedDate}</span></div>
           <div className="att-table-wrap"><table className="att-table"><thead><tr><th>{label("Employee","الموظف")}</th><th>{label("Application user","حساب التطبيق")}</th><th>{label("Department","القسم")}</th><th>{label("Time record","أوقات الدوام")}</th><th>{label("Status","الحالة")}</th><th>{label("Actions","الإجراءات")}</th></tr></thead>
-          <tbody>{loading?<tr><td colSpan={6} className="att-empty">{label("Loading employees...","جارٍ تحميل الموظفين...")}</td></tr>:rows.length===0?<tr><td colSpan={6} className="att-empty">{label("No active employees to mark.","لا يوجد موظفون نشطون لتسجيل حضورهم.")}</td></tr>:dayRecords.map(({employee,record})=>{const off=isFriday(selectedDate)||["day_off","day-off","leave"].includes(record?.status??"");const present=Boolean(record?.check_in)||record?.status==="present";const profile=profileMap.get(employee.id);return <tr key={employee.id}><td><span className="att-person">{employee.full_name}</span><span className="att-sub">{employee.employee_code??"—"}</span></td><td>{profile?.is_active?profile.login_email??"—":label("Not linked","غير مرتبط")}</td><td>—</td><td><span className="att-time">{timeText(record?.check_in??null)} / {timeText(record?.check_out??null)}</span></td><td><span className={`att-pill ${off?"off":present?"present":"absent"}`}>{isFriday(selectedDate)?label("Weekly off","عطلة أسبوعية"):off?label("Day off","إجازة"):present?label("Present","حاضر"):label("Not marked","غير مسجل")}</span></td><td><div className="att-actions"><button className="att-action in" disabled={busy||isFriday(selectedDate)} onClick={()=>openTime(employee,"check_in")}><Check size={12}/>{label("IN","دخول")}</button><button className="att-action out" disabled={busy||isFriday(selectedDate)} onClick={()=>openTime(employee,"check_out")}><LogOut size={12}/>{label("OUT","خروج")}</button><button className="att-action hourly" disabled={busy||isFriday(selectedDate)} onClick={()=>void quickHourlyLeave(employee)} title={hourlyLeaves.some(x=>x.employee_id===employee.id&&x.leave_month===selectedDate.slice(0,7)+"-01")?label("Open/edit monthly hourly leave","عرض/تعديل الزمنية الشهرية"):label("Record hourly leave","تسجيل زمنية")}>{label("Hourly Leave","زمنية")}</button><button className="att-action off" disabled={busy||isFriday(selectedDate)} onClick={()=>void dayOff(employee)}><Palmtree size={12}/>{label("OFF","إجازة")}</button></div></td></tr>})}</tbody></table></div>
+          <tbody>{loading?<tr><td colSpan={6} className="att-empty">{label("Loading employees...","جارٍ تحميل الموظفين...")}</td></tr>:rows.length===0?<tr><td colSpan={6} className="att-empty">{label("No active employees to mark.","لا يوجد موظفون نشطون لتسجيل حضورهم.")}</td></tr>:dayRecords.map(({employee,record})=>{const off=isFriday(selectedDate)||["day_off","day-off","leave"].includes(record?.status??"");const present=Boolean(record?.check_in)||record?.status==="present";const profile=profileMap.get(employee.id);return <tr key={employee.id}><td><span className="att-person">{employee.full_name}</span><span className="att-sub">{employee.employee_code??"—"}</span></td><td>{profile?.is_active?profile.login_email??"—":label("Not linked","غير مرتبط")}</td><td>—</td><td><span className="att-time">{timeText(record?.check_in??null)} / {timeText(record?.check_out??null)}</span></td><td><span className={`att-pill ${off?"off":present?"present":"absent"}`}>{isFriday(selectedDate)?label("Weekly off","عطلة أسبوعية"):off?label("Day off","إجازة"):present?label("Present","حاضر"):label("Not marked","غير مسجل")}</span></td><td><div className="att-actions"><button className="att-action in" disabled={busy||isFriday(selectedDate)} onClick={()=>openTime(employee,"check_in")}><Check size={12}/>{label("IN","دخول")}</button><button className="att-action out" disabled={busy||isFriday(selectedDate)} onClick={()=>openTime(employee,"check_out")}><LogOut size={12}/>{label("OUT","خروج")}</button><button className="att-action hourly" disabled={busy||isFriday(selectedDate)} onClick={()=>openHourlyLeave(employee)} title={hourlyLeaves.some(x=>x.employee_id===employee.id&&x.leave_month===selectedDate.slice(0,7)+"-01")?label("Open/edit monthly hourly leave","عرض/تعديل الزمنية الشهرية"):label("Record hourly leave","تسجيل زمنية")}>{label("Hourly Leave","زمنية")}</button><button className="att-action off" disabled={busy||isFriday(selectedDate)} onClick={()=>void dayOff(employee)}><Palmtree size={12}/>{label("OFF","إجازة")}</button></div></td></tr>})}</tbody></table></div>
           <div style={{display:"flex",justifyContent:"flex-end",marginTop:12}}><button className="att-refresh" onClick={()=>window.print()}><Printer size={14}/>{label("Print attendance","طباعة الحضور")}</button></div>
         </div>
         <aside className="att-calendar"><label>{label("Employee calendar","تقويم الموظف")}</label><select value={selectedEmployee} onChange={e=>setSelectedEmployee(e.target.value)}><option value="all">{label("All employees","كل الموظفين")}</option>{activeEmployees.map(e=><option key={e.id} value={e.id}>{e.full_name}</option>)}</select>
@@ -205,7 +199,8 @@ export default function AttendanceManagement({ lang }: { lang: "en" | "ar" }) {
         </aside>
       </div>
     </div>
-    {hourlyDialog&&<div className="att-modal-bg" onMouseDown={e=>{if(e.target===e.currentTarget)setHourlyDialog(null)}}><div className="att-modal" role="dialog" aria-modal="true"><h3>{label("Hourly Leave","زمنية")} · {hourlyDialog.employee.full_name}</h3><p>{selectedDate} · {hourlyDialog.record?label("Monthly allowance already consumed","الرصيد الشهري مستهلك"):label("One hourly leave per month","زمنية واحدة بالشهر")}</p><label>{label("Departure time","وقت المغادرة")}<input type="time" value={leaveStart} onChange={e=>setLeaveStart(e.target.value)}/></label><label style={{marginTop:12}}>{label("Return time","وقت العودة")}<input type="time" value={leaveEnd} onChange={e=>setLeaveEnd(e.target.value)}/></label><div className="att-modal-actions"><button className="att-cancel" onClick={()=>setHourlyDialog(null)}>{label("Cancel","إلغاء")}</button><button className="att-save" disabled={busy||!leaveStart} onClick={()=>void saveHourlyLeave(true)}>{busy?label("Saving...","جارٍ الحفظ..."):label("Save times","حفظ الأوقات")}</button></div></div></div>}
+    {hourlyConfirm&&<div className="att-modal-bg"><div className="att-modal" role="dialog" aria-modal="true"><h3>{label("Confirm hourly leave","تأكيد الزمنية")}</h3><p>{hourlyConfirm.employee.full_name} · {selectedDate}<br/>{label("Each employee has a two-hour monthly allowance.","لكل موظف رصيد ساعتين زمنية بالشهر.")}<br/>{hourlyConfirm.kind==="departure"?label("Confirm recording departure? No data is saved until you confirm.","هل أنت متأكد من تسجيل مغادرة الموظف؟ لن يتم الحفظ قبل التأكيد."):hourlyConfirm.kind==="return"?label("Confirm recording the employee's return?","هل تؤكد تسجيل عودة الموظف؟"):label("The monthly allowance has already been used.","تم استهلاك رصيد هذا الشهر بالفعل.")}</p><div className="att-modal-actions"><button className="att-cancel" onClick={()=>setHourlyConfirm(null)}>{label("Cancel","إلغاء")}</button><button className="att-save" onClick={confirmHourlyLeave}>{label("Yes, continue","نعم، متابعة")}</button></div></div></div>}
+    {hourlyDialog&&<div className="att-modal-bg" onMouseDown={e=>{if(e.target===e.currentTarget)setHourlyDialog(null)}}><div className="att-modal" role="dialog" aria-modal="true"><h3>{hourlyStage==="departure"?label("Departure time","وقت المغادرة"):label("Return time","وقت العودة")} · {hourlyDialog.employee.full_name}</h3><p>{selectedDate} · {label("Monthly allowance: 2 hours","الرصيد الشهري: ساعتان")}</p><label>{hourlyStage==="departure"?label("Departure time","وقت المغادرة"):label("Return time","وقت العودة")}<input type="time" value={hourlyStage==="departure"?leaveStart:leaveEnd} onChange={e=>hourlyStage==="departure"?setLeaveStart(e.target.value):setLeaveEnd(e.target.value)}/></label><div className="att-modal-actions" style={{justifyContent:"space-between"}}><button className="att-cancel" onClick={()=>hourlyStage==="departure"?setLeaveStart(nowBaghdad()):setLeaveEnd(nowBaghdad())}>{label("Check current time","تحديد الوقت الحالي")}</button><span style={{display:"flex",gap:8}}><button className="att-cancel" onClick={()=>setHourlyDialog(null)}>{label("Cancel","إلغاء")}</button><button className="att-save" disabled={busy} onClick={()=>void saveHourlyLeave()}>{busy?label("Saving...","جارٍ الحفظ..."):label("Confirm time","تأكيد الوقت")}</button></span></div></div></div>}
     {timeDialog&&<div className="att-modal-bg" onMouseDown={e=>{if(e.target===e.currentTarget)setTimeDialog(null)}}><div className="att-modal" role="dialog" aria-modal="true"><h3>{timeDialog.kind==="check_in"?label("Check-in time","وقت تسجيل الدخول"):label("Check-out time","وقت تسجيل الخروج")}</h3><p>{timeDialog.employee.full_name} · {selectedDate}</p><label>{label("Choose time","حدد الوقت")}<input type="time" value={time} onChange={e=>setTime(e.target.value)}/></label><div className="att-modal-actions"><button className="att-cancel" onClick={()=>setTimeDialog(null)}>{label("Cancel","إلغاء")}</button><button className="att-save" disabled={busy} onClick={()=>void saveTime()}>{busy?label("Saving...","جارٍ الحفظ..."):label("Save time","حفظ الوقت")}</button></div></div></div>}
   </section>;
 }
