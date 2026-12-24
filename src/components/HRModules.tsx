@@ -32,7 +32,10 @@ export function HRModules({lang}:{section:"reports";lang:"en"|"ar"}){
    const shiftEnd=employee.shift_type==="9-3"?15*60:17*60;
    const inMin=minutesAt(record?.check_in??null);const outMin=minutesAt(record?.check_out??null);
    const missing=(!record||status==="absent")? (employee.shift_type==="9-3"?360:480):0;
-   const late=inMin===null?0:Math.max(0,inMin-9*60);
+   // Approved morning hourly leave that begins at/before 09:00 postpones the employee's adjusted start until the recorded return time.
+   // Leave starting after 09:00 does not erase lateness already incurred.
+   const morningLeaveEnd=hourlyLeaves.filter(l=>l.employee_id===employee.id&&l.leave_date===day&&l.returned_at&&minutesAt(l.left_at)!==null&&minutesAt(l.left_at)!<=9*60&&(minutesAt(l.returned_at)??0)>9*60).reduce((end,l)=>Math.max(end,minutesAt(l.returned_at)??9*60),9*60);
+   const late=inMin===null?0:Math.max(0,inMin-Math.max(9*60,morningLeaveEnd));
    const overtime=outMin===null?0:Math.max(0,outMin-shiftEnd);
    const attendanceStatus=!record?"absent":record.check_in?"present":status||"unmarked";
    return {id:record?.id??`absent:${employee.id}:${day}`,employee_id:employee.id,attendance_date:day,check_in:record?.check_in??null,check_out:record?.check_out??null,status:attendanceStatus,late_minutes:late,overtime_minutes:overtime,missing_minutes:missing};
