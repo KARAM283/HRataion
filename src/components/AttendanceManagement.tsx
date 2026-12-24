@@ -96,7 +96,7 @@ export default function AttendanceManagement({ lang }: { lang: "en" | "ar" }) {
   const [hourlyPeriod,setHourlyPeriod] = useState<"start"|"end">("start");
   const [adjustedTime,setAdjustedTime] = useState(nowBaghdad());
   const [hourlyOverLimitApproved,setHourlyOverLimitApproved] = useState(false);
-  const [hourlyStage,setHourlyStage] = useState<"departure"|"return">("departure");
+  const [hourlyStage,setHourlyStage] = useState<"complete"|"departure"|"return">("complete");
   function openHourlyLeave(employee:EmployeeRow) {
     setError("");setNotice("");setHourlyOverLimitApproved(false);
     const month=selectedDate.slice(0,7)+"-01";
@@ -128,6 +128,16 @@ export default function AttendanceManagement({ lang }: { lang: "en" | "ar" }) {
     if(!hourlyConfirm)return;
     if(hourlyConfirm.kind==="overLimit"){
       setHourlyOverLimitApproved(true);
+      if(hourlyConfirm.record){
+        setHourlyStage("return");
+        setLeaveStart(timeText(hourlyConfirm.record.left_at));
+        setLeaveEnd(nowBaghdad());
+        setHourlyDialog({employee:hourlyConfirm.employee,record:hourlyConfirm.record});
+      }else{
+        setHourlyStage("complete");
+        setLeaveStart(nowBaghdad());setLeaveEnd(nowBaghdad());
+        setHourlyDialog({employee:hourlyConfirm.employee,record:null});
+      }
       setHourlyConfirm(null);
       return;
     }
