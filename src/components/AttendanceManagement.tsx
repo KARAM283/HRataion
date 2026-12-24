@@ -91,7 +91,7 @@ export default function AttendanceManagement({ lang }: { lang: "en" | "ar" }) {
     if(result.error)setError(result.error.message);else{setTimeDialog(null);setNotice(ar?"تم حفظ وقت الدوام.":"Time record saved.");await load();}
     setBusy(false);
   }
-  const [hourlyConfirm,setHourlyConfirm] = useState<{employee:EmployeeRow;record:HourlyLeaveRow|null;kind:"complete"|"return"|"overLimit"}|null>(null);
+  const [hourlyConfirm,setHourlyConfirm] = useState<{employee:EmployeeRow;record:HourlyLeaveRow|null;kind:"return"|"overLimit"}|null>(null);
   const [hourlyPeriodDialog,setHourlyPeriodDialog] = useState<{employee:EmployeeRow;record:HourlyLeaveRow|null;leftAt:string;returnedAt:string}|null>(null);
   const [hourlyPeriod,setHourlyPeriod] = useState<"start"|"end">("start");
   const [adjustedTime,setAdjustedTime] = useState(nowBaghdad());
@@ -104,7 +104,7 @@ export default function AttendanceManagement({ lang }: { lang: "en" | "ar" }) {
     const active=employeeLeaves.find(x=>x.status==="out");
     if(active){setHourlyConfirm({employee,record:active,kind:"return"});return;}
     setHourlyStage("complete");setLeaveStart(nowBaghdad());setLeaveEnd(nowBaghdad());
-    setHourlyConfirm({employee,record:null,kind:"complete"});
+    setHourlyDialog({employee,record:null});
   }
   async function undoHourlyLeave() {
     if(!supabase||!hourlyUndoConfirm)return;
@@ -140,8 +140,8 @@ export default function AttendanceManagement({ lang }: { lang: "en" | "ar" }) {
       setHourlyConfirm(null);
       return;
     }
-    setHourlyStage(hourlyConfirm.kind==="complete"?"complete":"return");
-    setLeaveStart(hourlyConfirm.kind==="complete"?nowBaghdad():timeText(hourlyConfirm.record?.left_at??null));
+    setHourlyStage("return");
+    setLeaveStart(timeText(hourlyConfirm.record?.left_at??null));
     setLeaveEnd(nowBaghdad());
     setHourlyDialog({employee:hourlyConfirm.employee,record:hourlyConfirm.record});
     setHourlyConfirm(null);
