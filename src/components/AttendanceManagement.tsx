@@ -103,9 +103,8 @@ export default function AttendanceManagement({ lang }: { lang: "en" | "ar" }) {
     const employeeLeaves=hourlyLeaves.filter(x=>x.employee_id===employee.id&&x.leave_month===month);
     const active=employeeLeaves.find(x=>x.status==="out");
     if(active){setHourlyConfirm({employee,record:active,kind:"return"});return;}
-    const used=employeeLeaves.reduce((sum,x)=>sum+(x.returned_at?Math.max(0,Math.round((new Date(x.returned_at).getTime()-new Date(x.left_at).getTime())/60000)):0),0);
     setHourlyStage("complete");setLeaveStart(nowBaghdad());setLeaveEnd(nowBaghdad());
-    setHourlyConfirm(used>=120?{employee,record:null,kind:"overLimit"}:{employee,record:null,kind:"complete"});
+    setHourlyConfirm({employee,record:null,kind:"complete"});
   }
   async function undoHourlyLeave() {
     if(!supabase||!hourlyUndoConfirm)return;
@@ -133,7 +132,7 @@ export default function AttendanceManagement({ lang }: { lang: "en" | "ar" }) {
         setLeaveStart(timeText(hourlyConfirm.record.left_at));
         setLeaveEnd(nowBaghdad());
         setHourlyDialog({employee:hourlyConfirm.employee,record:hourlyConfirm.record});
-      }else{
+      }else if(!hourlyDialog){
         setHourlyStage("complete");
         setLeaveStart(nowBaghdad());setLeaveEnd(nowBaghdad());
         setHourlyDialog({employee:hourlyConfirm.employee,record:null});
